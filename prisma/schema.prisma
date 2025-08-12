@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                    String    @id @default(uuid())
+  email                 String    @unique @db.VarChar(255)
+  password              String
+  firstName             String?   @db.VarChar(100)
+  lastName              String?   @db.VarChar(100)
+  avatar                String?
+  phoneNumber           String?   @db.VarChar(20)
+  
+  // Email verification
+  isEmailVerified       Boolean   @default(false)
+  emailVerifyToken      String?   @unique
+  emailVerifyExpires    DateTime?
+  
+  // Password reset
+  passwordResetToken    String?   @unique
+  passwordResetExpires  DateTime?
+  
+  // Security
+  loginAttempts         Int       @default(0)
+  lockUntil             DateTime?
+  lastLogin             DateTime?
+  lastPasswordChange    DateTime?
+  
+  // Account status
+  role                  UserRole  @default(USER)
+  isActive              Boolean   @default(true)
+  isBanned              Boolean   @default(false)
+  bannedReason          String?
+  
+  // Tokens
+  refreshToken          String?   @db.Text
+  
+  // Timestamps
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  
+  // Relations
+  sessions              Session[]
+  notifications         Notification[]
+  
+  @@index([email])
+  @@index([refreshToken])
+}
+
+model Session {
+  id            String    @id @default(uuid())
+  userId        String
+  token         String    @unique @db.Text
+  userAgent     String?   @db.Text
+  ipAddress     String?   @db.VarChar(45)
+  deviceInfo    Json?
+  isValid       Boolean   @default(true)
+  expiresAt     DateTime
+  lastActivity  DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([token])
+  @@index([userId])
+}
+
+model Notification {
+  id            String    @id @default(uuid())
+  userId        String
+  title         String
+  message       String    @db.Text
+  type          NotificationType
+  isRead        Boolean   @default(false)
+  readAt        DateTime?
+  metadata      Json?
+  createdAt     DateTime  @default(now())
+  
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([isRead])
+}
+
+enum UserRole {
+  USER
+  MODERATOR
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum NotificationType {
+  INFO
+  WARNING
+  ERROR
+  SUCCESS
+  SECURITY
+}
